@@ -8,6 +8,7 @@
 // what lands in /output is exactly what the scorer recomputes.
 
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -70,15 +71,21 @@ function copyTree(name: string): number {
     const target = join(outputDir, name, rel);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(join(source, rel), target);
+    // The repository may be read-only, and a copy keeps that mode; make
+    // every handed-in file readable by whoever grades it.
+    chmodSync(target, 0o644);
   }
   return files.length;
 }
 
 function main(): void {
   // Start from a clean output so a stale file from an earlier run can
-  // never sneak into the dossier.
-  rmSync(outputDir, { recursive: true, force: true });
+  // never sneak into the dossier. The output directory itself may be a
+  // mount point we cannot remove, so clear only what is inside it.
   mkdirSync(outputDir, { recursive: true });
+  for (const entry of readdirSync(outputDir)) {
+    rmSync(join(outputDir, entry), { recursive: true, force: true });
+  }
 
   const gameFiles = copyTree("game");
   const shotFiles = copyTree("screenshots");
